@@ -1,6 +1,7 @@
 package launcher
 
 import (
+	"cmp"
 	"slices"
 	"strconv"
 
@@ -17,7 +18,13 @@ type target struct {
 	running bool
 }
 
-func collect(sessions []string, current string, dirs []finder.Directory, sessionName func(dir string) string) []target {
+func collect(
+	sessions []string,
+	current string,
+	recent []string,
+	dirs []finder.Directory,
+	sessionName func(dir string) string,
+) []target {
 	running := make(map[string]bool, len(sessions))
 	for _, name := range sessions {
 		running[name] = true
@@ -41,6 +48,14 @@ func collect(sessions []string, current string, dirs []finder.Directory, session
 			sessionTargets = append(sessionTargets, target{session: name, running: true})
 		}
 	}
+
+	rank := func(t target) int {
+		if i := slices.Index(recent, t.session); i >= 0 {
+			return i
+		}
+		return len(recent)
+	}
+	slices.SortStableFunc(sessionTargets, func(a, b target) int { return cmp.Compare(rank(a), rank(b)) })
 	return append(sessionTargets, dirTargets...)
 }
 
