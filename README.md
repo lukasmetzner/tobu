@@ -27,12 +27,15 @@ case-sensitively.
 | `up` `ctrl+p` `ctrl+k` `shift+tab`   | previous entry   |
 | `down` `ctrl+n` `ctrl+j` `tab`       | next entry       |
 | `pgup` `pgdown`                      | page up / down   |
+| `ctrl+x`                             | delete session   |
 | `esc` `ctrl+c` `ctrl+g` `ctrl+q`     | abort            |
 
 Picking a session attaches to it. Picking a directory creates a session for it with each configured program in its own
 tab, the first one focused, or attaches if that session already exists. Inside zellij the current client switches to
 the target session instead of nesting, and the session you leave keeps running in the background. New sessions get the
 tab and status bar of zellij's default layout.
+
+`ctrl+x` on a session kills and deletes it without leaving the picker. Its directory, if it has one, is listed again.
 
 ## Hotkey
 

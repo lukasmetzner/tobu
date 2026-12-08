@@ -21,6 +21,9 @@ type Item struct {
 	Accent bool
 }
 
+// DeleteFunc deletes the item at index and returns the items that remain.
+type DeleteFunc func(index int) ([]Item, error)
+
 const (
 	heightRatio  = 0.45
 	minRows      = 3
@@ -43,10 +46,13 @@ var (
 	matchColor    = lipgloss.Color("6")
 )
 
-func Run(ctx context.Context, items []Item) (int, error) {
-	m := newModel(items)
+func Run(ctx context.Context, items []Item, deleteItem DeleteFunc) (int, error) {
+	m := newModel(items, deleteItem)
 	if _, err := tea.NewProgram(m, tea.WithContext(ctx)).Run(); err != nil {
 		return -1, err
+	}
+	if m.err != nil {
+		return -1, m.err
 	}
 	if m.selected < 0 {
 		return -1, ErrAborted
@@ -55,19 +61,21 @@ func Run(ctx context.Context, items []Item) (int, error) {
 }
 
 type model struct {
-	items    []Item
-	tags     []string
-	input    textinput.Model
-	matches  []match
-	cursor   int
-	offset   int
-	width    int
-	height   int
-	selected int
-	done     bool
+	items      []Item
+	tags       []string
+	deleteItem DeleteFunc
+	input      textinput.Model
+	matches    []match
+	cursor     int
+	offset     int
+	width      int
+	height     int
+	selected   int
+	done       bool
+	err        error
 }
 
-func newModel(items []Item) *model {
+func newModel(items []Item, deleteItem DeleteFunc) *model {
 	input := textinput.New()
 	input.Prompt = "> "
 	styles := input.Styles()
@@ -75,10 +83,11 @@ func newModel(items []Item) *model {
 	input.SetStyles(styles)
 
 	m := &model{
-		items:    items,
-		tags:     alignTags(items),
-		input:    input,
-		selected: -1,
+		items:      items,
+		tags:       alignTags(items),
+		deleteItem: deleteItem,
+		input:      input,
+		selected:   -1,
 	}
 	m.filter()
 	return m
@@ -105,6 +114,8 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			}
 			m.selected = m.matches[m.cursor].index
 			return m.quit()
+		case "ctrl+x":
+			return m.delete()
 		case "up", "ctrl+p", "ctrl+k", "shift+tab":
 			m.cycle(-1)
 			return m, nil
@@ -147,6 +158,24 @@ func (m *model) View() tea.View {
 func (m *model) quit() (tea.Model, tea.Cmd) {
 	m.done = true
 	return m, tea.Quit
+}
+
+func (m *model) delete() (tea.Model, tea.Cmd) {
+	if m.deleteItem == nil || len(m.matches) == 0 {
+		return m, nil
+	}
+	items, err := m.deleteItem(m.matches[m.cursor].index)
+	if err != nil {
+		m.err = err
+		return m.quit()
+	}
+	m.items = items
+	m.tags = alignTags(items)
+	m.matches = filter(items, m.input.Value())
+	m.cursor = min(m.cursor, max(len(m.matches)-1, 0))
+	m.offset = min(m.offset, max(len(m.matches)-m.rows(), 0))
+	m.scroll()
+	return m, nil
 }
 
 func (m *model) filter() {

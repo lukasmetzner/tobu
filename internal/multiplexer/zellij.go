@@ -68,6 +68,14 @@ func (z *Zellij) Attach(name string) error {
 	return run("", z.binary, "action", "switch-session", name)
 }
 
+func (z *Zellij) Delete(ctx context.Context, name string) error {
+	_, err := command.Output(ctx, z.binary, "delete-session", "--force", name)
+	if err != nil && strings.Contains(err.Error(), "not found") {
+		return nil
+	}
+	return err
+}
+
 // createBackground starts a new session from the layout, or resurrects an exited one with its own layout.
 // Zellij adds the layout to the current session instead when it sees the variables of a running client.
 func (z *Zellij) createBackground(s Session, withLayout bool) error {
