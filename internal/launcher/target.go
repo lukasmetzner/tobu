@@ -44,6 +44,14 @@ func collect(sessions []string, current string, dirs []finder.Directory, session
 	return append(sessionTargets, dirTargets...)
 }
 
+func items(targets []target) []picker.Item {
+	items := make([]picker.Item, len(targets))
+	for i, t := range targets {
+		items[i] = t.item()
+	}
+	return items
+}
+
 func (t target) item() picker.Item {
 	if t.running {
 		return picker.Item{Label: t.session, Tag: sessionTag, Accent: true}

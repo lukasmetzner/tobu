@@ -31,6 +31,7 @@ type Multiplexer interface {
 	CurrentSession(ctx context.Context) (string, error)
 	Open(ctx context.Context, s Session) error
 	Attach(name string) error
+	Delete(ctx context.Context, name string) error
 }
 
 func New(cfg Config, session SessionConfig) (Multiplexer, error) {

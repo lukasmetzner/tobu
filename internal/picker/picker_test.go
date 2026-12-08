@@ -1,6 +1,8 @@
 package picker
 
 import (
+	"errors"
+	"slices"
 	"strings"
 	"testing"
 
@@ -10,12 +12,17 @@ import (
 
 func testModel(t *testing.T, width, height int) *model {
 	t.Helper()
+	return testModelWithDelete(t, width, height, nil)
+}
+
+func testModelWithDelete(t *testing.T, width, height int, deleteItem DeleteFunc) *model {
+	t.Helper()
 	m := newModel([]Item{
 		{Label: "/home/user/projects/tobu", Tag: "120.5"},
 		{Label: "/home/user/projects/hcloud-go", Tag: "8.0"},
 		{Label: "/home/user/.config/nvim", Tag: "0.2"},
 		{Label: "scratch", Tag: "session", Accent: true},
-	})
+	}, deleteItem)
 	m.Init()
 	m.Update(tea.WindowSizeMsg{Width: width, Height: height})
 	return m
@@ -33,6 +40,8 @@ func press(m *model, keys ...string) {
 			msg = tea.KeyPressMsg{Code: tea.KeyUp}
 		case "down":
 			msg = tea.KeyPressMsg{Code: tea.KeyDown}
+		case "ctrl+x":
+			msg = tea.KeyPressMsg{Code: 'x', Mod: tea.ModCtrl}
 		default:
 			r := []rune(key)[0]
 			msg = tea.KeyPressMsg{Code: r, Text: key}
@@ -101,5 +110,54 @@ func TestViewIsClearedWhenDone(t *testing.T) {
 	press(m, "enter")
 	if content := m.View().Content; content != "" {
 		t.Errorf("expected empty view after quitting, got %q", content)
+	}
+}
+
+func TestDeleteReplacesItems(t *testing.T) {
+	var deleted []int
+	var m *model
+	m = testModelWithDelete(t, 80, 24, func(index int) ([]Item, error) {
+		deleted = append(deleted, index)
+		return slices.Delete(slices.Clone(m.items), index, index+1), nil
+	})
+	press(m, "up", "ctrl+x")
+	if !slices.Equal(deleted, []int{3}) {
+		t.Fatalf("deleted = %v, want [3]", deleted)
+	}
+	if m.done || len(m.items) != 3 || m.cursor != 2 {
+		t.Fatalf("done=%v items=%d cursor=%d, want open with 3 items and cursor 2", m.done, len(m.items), m.cursor)
+	}
+	press(m, "enter")
+	if m.selected != 2 {
+		t.Fatalf("selected=%d, want 2", m.selected)
+	}
+}
+
+func TestDeleteKeepsQuery(t *testing.T) {
+	var m *model
+	m = testModelWithDelete(t, 80, 24, func(index int) ([]Item, error) {
+		return slices.Delete(slices.Clone(m.items), index, index+1), nil
+	})
+	press(m, "p", "r", "o", "j", "ctrl+x")
+	if m.input.Value() != "proj" || len(m.matches) != 1 || m.items[m.matches[0].index].Label != "/home/user/projects/hcloud-go" {
+		t.Fatalf("query=%q matches=%+v", m.input.Value(), m.matches)
+	}
+}
+
+func TestDeleteErrorQuits(t *testing.T) {
+	m := testModelWithDelete(t, 80, 24, func(int) ([]Item, error) {
+		return nil, errors.New("boom")
+	})
+	press(m, "ctrl+x")
+	if !m.done || m.err == nil || m.selected != -1 {
+		t.Fatalf("done=%v err=%v selected=%d, want done with error", m.done, m.err, m.selected)
+	}
+}
+
+func TestDeleteWithoutFuncIsIgnored(t *testing.T) {
+	m := testModel(t, 80, 24)
+	press(m, "ctrl+x")
+	if m.done || len(m.items) != 4 {
+		t.Fatalf("done=%v items=%d, want picker unchanged", m.done, len(m.items))
 	}
 }

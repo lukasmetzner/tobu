@@ -61,6 +61,10 @@ func (m *fakeMultiplexer) Attach(string) error {
 	return errors.New("unexpected attach")
 }
 
+func (m *fakeMultiplexer) Delete(context.Context, string) error {
+	return errors.New("unexpected delete")
+}
+
 func newTestLauncher(matches map[string]string) (Launcher, *fakeFinder, *fakeMultiplexer) {
 	f := &fakeFinder{matches: matches}
 	m := &fakeMultiplexer{}

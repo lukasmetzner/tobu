@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 
 	"github.com/lukasmetzner/tobu/internal/finder"
 	"github.com/lukasmetzner/tobu/internal/multiplexer"
@@ -50,12 +51,20 @@ func (l Launcher) pick(ctx context.Context) error {
 		return errors.New("no open sessions and no directories to pick from")
 	}
 
-	items := make([]picker.Item, len(targets))
-	for i, t := range targets {
-		items[i] = t.item()
+	deleteSession := func(i int) ([]picker.Item, error) {
+		t := targets[i]
+		if !t.running {
+			return items(targets), nil
+		}
+		if err := l.Multiplexer.Delete(ctx, t.session); err != nil {
+			return nil, err
+		}
+		sessions = slices.DeleteFunc(sessions, func(name string) bool { return name == t.session })
+		targets = collect(sessions, current, dirs, l.Multiplexer.SessionName)
+		return items(targets), nil
 	}
 
-	selected, err := picker.Run(ctx, items)
+	selected, err := picker.Run(ctx, items(targets), deleteSession)
 	if err != nil {
 		return err
 	}
