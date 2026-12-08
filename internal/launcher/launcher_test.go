@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/lukasmetzner/tobu/internal/finder"
+	"github.com/lukasmetzner/tobu/internal/history"
 	"github.com/lukasmetzner/tobu/internal/multiplexer"
 )
 
@@ -37,7 +38,8 @@ func (f *fakeFinder) Visit(_ context.Context, dir string) error {
 }
 
 type fakeMultiplexer struct {
-	opened []multiplexer.Session
+	current string
+	opened  []multiplexer.Session
 }
 
 func (m *fakeMultiplexer) SessionName(dir string) string {
@@ -49,7 +51,7 @@ func (m *fakeMultiplexer) Sessions(context.Context) ([]string, error) {
 }
 
 func (m *fakeMultiplexer) CurrentSession(context.Context) (string, error) {
-	return "", nil
+	return m.current, nil
 }
 
 func (m *fakeMultiplexer) Open(_ context.Context, s multiplexer.Session) error {
@@ -65,14 +67,15 @@ func (m *fakeMultiplexer) Delete(context.Context, string) error {
 	return errors.New("unexpected delete")
 }
 
-func newTestLauncher(matches map[string]string) (Launcher, *fakeFinder, *fakeMultiplexer) {
+func newTestLauncher(t *testing.T, matches map[string]string) (Launcher, *fakeFinder, *fakeMultiplexer) {
 	f := &fakeFinder{matches: matches}
 	m := &fakeMultiplexer{}
-	return Launcher{Finder: f, Multiplexer: m, Commands: [][]string{{"nvim"}}}, f, m
+	h := history.New(filepath.Join(t.TempDir(), "history"))
+	return Launcher{Finder: f, Multiplexer: m, History: h, Commands: [][]string{{"nvim"}}}, f, m
 }
 
 func TestRunWithKeywordsQueriesFinder(t *testing.T) {
-	l, f, m := newTestLauncher(map[string]string{"hccm": "/src/github.com/hccm"})
+	l, f, m := newTestLauncher(t, map[string]string{"hccm": "/src/github.com/hccm"})
 	if err := l.Run(context.Background(), []string{"hccm", "go"}); err != nil {
 		t.Fatal(err)
 	}
@@ -96,7 +99,7 @@ func TestRunWithExistingDirectorySkipsQuery(t *testing.T) {
 	}
 	t.Chdir(root)
 
-	l, f, m := newTestLauncher(map[string]string{"hccm": "/src/github.com/hccm"})
+	l, f, m := newTestLauncher(t, map[string]string{"hccm": "/src/github.com/hccm"})
 	if err := l.Run(context.Background(), []string{"hccm"}); err != nil {
 		t.Fatal(err)
 	}
@@ -110,8 +113,24 @@ func TestRunWithExistingDirectorySkipsQuery(t *testing.T) {
 	}
 }
 
+func TestRunRecordsHistory(t *testing.T) {
+	l, _, m := newTestLauncher(t, map[string]string{"hccm": "/src/github.com/hccm"})
+	m.current = "tobu"
+	if err := l.Run(context.Background(), []string{"hccm"}); err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := l.History.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"hccm", "tobu"}; !slices.Equal(got, want) {
+		t.Errorf("history = %v, want %v", got, want)
+	}
+}
+
 func TestRunWithoutMatchFails(t *testing.T) {
-	l, f, m := newTestLauncher(nil)
+	l, f, m := newTestLauncher(t, nil)
 	if err := l.Run(context.Background(), []string{"nothing"}); err == nil {
 		t.Fatal("expected error")
 	}

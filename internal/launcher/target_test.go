@@ -19,7 +19,7 @@ func TestCollect(t *testing.T) {
 	}
 	sessions := []string{"zeta", "csi", "current", "tobu", "adhoc"}
 
-	got := collect(sessions, "current", dirs, filepath.Base)
+	got := collect(sessions, "current", nil, dirs, filepath.Base)
 	want := []target{
 		{session: "tobu", dir: "/src/github.com/tobu", score: 50, running: true},
 		{session: "csi", dir: "/src/github.com/csi", score: 20, running: true},
@@ -32,12 +32,34 @@ func TestCollect(t *testing.T) {
 	}
 }
 
+func TestCollectOrdersSessionsByRecentUse(t *testing.T) {
+	dirs := []finder.Directory{
+		{Path: "/src/tobu", Score: 50},
+		{Path: "/src/hccm", Score: 40},
+		{Path: "/src/csi", Score: 30},
+	}
+	sessions := []string{"tobu", "hccm", "csi", "adhoc", "zeta"}
+	recent := []string{"current", "zeta", "gone", "csi", "tobu"}
+
+	got := collect(sessions, "current", recent, dirs, filepath.Base)
+	want := []target{
+		{session: "zeta", running: true},
+		{session: "csi", dir: "/src/csi", score: 30, running: true},
+		{session: "tobu", dir: "/src/tobu", score: 50, running: true},
+		{session: "hccm", dir: "/src/hccm", score: 40, running: true},
+		{session: "adhoc", running: true},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("collect() =\n%+v\nwant\n%+v", got, want)
+	}
+}
+
 func TestCollectWithoutSessions(t *testing.T) {
 	dirs := []finder.Directory{
 		{Path: "/src/a", Score: 2},
 		{Path: "/src/b", Score: 1},
 	}
-	got := collect(nil, "", dirs, filepath.Base)
+	got := collect(nil, "", nil, dirs, filepath.Base)
 	want := []target{
 		{session: "a", dir: "/src/a", score: 2},
 		{session: "b", dir: "/src/b", score: 1},

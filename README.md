@@ -16,7 +16,9 @@ With arguments, tobu resolves the directory the way `z` does: a single argument 
 directly, anything else is passed to `zoxide query` as keywords (excluding the current directory). The result is opened
 just like a directory picked interactively.
 
-Without arguments, running sessions are listed first, followed by directories in zoxide score order. A directory whose session is already
+Without arguments, running sessions are listed first, most recently used first, followed by directories in zoxide
+score order. Usage is recorded whenever tobu switches sessions, in `$XDG_STATE_HOME/tobu/history` (usually
+`~/.local/state/tobu/history`), so the session you came from is always at the top. A directory whose session is already
 running is shown as that session, and the session you are currently in is left out. The list is filtered fuzzily as
 you type, like `zi`: space-separated terms must all match, and a term containing an uppercase letter is matched
 case-sensitively.

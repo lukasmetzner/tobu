@@ -8,6 +8,7 @@ import (
 	"slices"
 
 	"github.com/lukasmetzner/tobu/internal/finder"
+	"github.com/lukasmetzner/tobu/internal/history"
 	"github.com/lukasmetzner/tobu/internal/multiplexer"
 	"github.com/lukasmetzner/tobu/internal/picker"
 )
@@ -15,6 +16,7 @@ import (
 type Launcher struct {
 	Finder      finder.Finder
 	Multiplexer multiplexer.Multiplexer
+	History     history.History
 	Commands    [][]string
 }
 
@@ -27,7 +29,12 @@ func (l Launcher) Run(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	return l.open(ctx, target{session: l.Multiplexer.SessionName(dir), dir: dir})
+
+	current, err := l.Multiplexer.CurrentSession(ctx)
+	if err != nil {
+		return err
+	}
+	return l.open(ctx, current, target{session: l.Multiplexer.SessionName(dir), dir: dir})
 }
 
 func (l Launcher) pick(ctx context.Context) error {
@@ -46,7 +53,12 @@ func (l Launcher) pick(ctx context.Context) error {
 		return err
 	}
 
-	targets := collect(sessions, current, dirs, l.Multiplexer.SessionName)
+	recent, err := l.History.Load()
+	if err != nil {
+		return err
+	}
+
+	targets := collect(sessions, current, recent, dirs, l.Multiplexer.SessionName)
 	if len(targets) == 0 {
 		return errors.New("no open sessions and no directories to pick from")
 	}
@@ -60,7 +72,7 @@ func (l Launcher) pick(ctx context.Context) error {
 			return nil, err
 		}
 		sessions = slices.DeleteFunc(sessions, func(name string) bool { return name == t.session })
-		targets = collect(sessions, current, dirs, l.Multiplexer.SessionName)
+		targets = collect(sessions, current, recent, dirs, l.Multiplexer.SessionName)
 		return items(targets), nil
 	}
 
@@ -68,7 +80,7 @@ func (l Launcher) pick(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	return l.open(ctx, targets[selected])
+	return l.open(ctx, current, targets[selected])
 }
 
 func (l Launcher) resolve(ctx context.Context, args []string) (string, error) {
@@ -78,11 +90,14 @@ func (l Launcher) resolve(ctx context.Context, args []string) (string, error) {
 	return l.Finder.Query(ctx, args)
 }
 
-func (l Launcher) open(ctx context.Context, t target) error {
+func (l Launcher) open(ctx context.Context, current string, t target) error {
 	if t.dir != "" {
 		if err := l.Finder.Visit(ctx, t.dir); err != nil {
 			return err
 		}
+	}
+	if err := l.History.Record(current, t.session); err != nil {
+		return err
 	}
 	if t.running {
 		return l.Multiplexer.Attach(t.session)

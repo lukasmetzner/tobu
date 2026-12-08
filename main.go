@@ -9,6 +9,7 @@ import (
 
 	"github.com/lukasmetzner/tobu/internal/config"
 	"github.com/lukasmetzner/tobu/internal/finder"
+	"github.com/lukasmetzner/tobu/internal/history"
 	"github.com/lukasmetzner/tobu/internal/launcher"
 	"github.com/lukasmetzner/tobu/internal/multiplexer"
 	"github.com/lukasmetzner/tobu/internal/picker"
@@ -48,9 +49,15 @@ func run(ctx context.Context) error {
 		return err
 	}
 
+	historyPath, err := history.DefaultPath()
+	if err != nil {
+		return err
+	}
+
 	return launcher.Launcher{
 		Finder:      f,
 		Multiplexer: mux,
+		History:     history.New(historyPath),
 		Commands:    cfg.Commands(),
 	}.Run(ctx, os.Args[1:])
 }
