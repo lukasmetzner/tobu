@@ -1,5 +1,13 @@
 # Changelog
 
+## [v0.4.0](https://github.com/lukasmetzner/tobu/releases/tag/v0.4.0)
+
+[Compare to previous version](https://github.com/lukasmetzner/tobu/compare/v0.3.0...v0.4.0)
+
+### Features
+
+- sort running sessions by most recent use (#21) ([c1e393e](https://github.com/lukasmetzner/tobu/commit/c1e393e2fc9dd6e3371604a8e9c589fb85916c99))
+
 ## [v0.3.0](https://github.com/lukasmetzner/tobu/releases/tag/v0.3.0)
 
 [Compare to previous version](https://github.com/lukasmetzner/tobu/compare/v0.2.1...v0.3.0)
