@@ -1,5 +1,13 @@
 # Changelog
 
+## [v0.3.0](https://github.com/lukasmetzner/tobu/releases/tag/v0.3.0)
+
+[Compare to previous version](https://github.com/lukasmetzner/tobu/compare/v0.2.1...v0.3.0)
+
+### Features
+
+- delete sessions from the picker with ctrl+x (#18) ([0d14ca6](https://github.com/lukasmetzner/tobu/commit/0d14ca6a734c538b2a955fcd99d8fedb4a0deda9))
+
 ## [v0.2.1](https://github.com/lukasmetzner/tobu/releases/tag/v0.2.1)
 
 [Compare to previous version](https://github.com/lukasmetzner/tobu/compare/v0.2.0...v0.2.1)
