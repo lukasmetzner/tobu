@@ -35,7 +35,7 @@ jobs:
 
       - uses: golangci/golangci-lint-action@v9
         with:
-          version: v2.15.0
+          version: v2.16.0
 
   goreleaser:
     runs-on: ubuntu-latest
